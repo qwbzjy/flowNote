@@ -7,6 +7,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.wenbo.flownote.data.backup.ExportReport
 import com.wenbo.flownote.data.backup.ImportReport
+import com.wenbo.flownote.core.stats.MemoStats
+import com.wenbo.flownote.core.stats.MemoStatsCalculator
 import com.wenbo.flownote.di.AppContainer
 import com.wenbo.flownote.domain.model.Memo
 import com.wenbo.flownote.domain.model.MemoFilter
@@ -14,14 +16,20 @@ import com.wenbo.flownote.domain.model.TagWithCount
 import com.wenbo.flownote.speech.SpeechState
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.ZoneId
 import java.util.Locale
 
 data class HomeUiState(
@@ -30,6 +38,7 @@ data class HomeUiState(
     val filter: MemoFilter = MemoFilter.All,
     val tags: List<TagWithCount> = emptyList(),
     val totalCount: Int = 0,
+    val stats: MemoStats? = null,
     val draft: TextFieldValue = TextFieldValue(""),
     val draftImages: List<String> = emptyList(),
     val isImportingImage: Boolean = false,
@@ -69,6 +78,20 @@ class HomeViewModel(
                 tags to count
             }.collect { (tags, count) ->
                 _uiState.update { it.copy(tags = tags, totalCount = count) }
+            }
+        }
+        viewModelScope.launch {
+            // 日期去重的分钟级 ticker：跨零点后一分钟内自动重算，开销可忽略
+            val dateTicker = flow {
+                while (true) {
+                    emit(LocalDate.now())
+                    delay(60_000)
+                }
+            }.distinctUntilChanged()
+            combine(memoRepository.observeAllCreatedAt(), dateTicker) { created, _ ->
+                MemoStatsCalculator.compute(created, LocalDateTime.now(), ZoneId.systemDefault())
+            }.collect { stats ->
+                _uiState.update { it.copy(stats = stats) }
             }
         }
     }

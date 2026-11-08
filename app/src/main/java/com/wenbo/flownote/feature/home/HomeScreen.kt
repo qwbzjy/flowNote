@@ -95,6 +95,7 @@ fun HomeScreen(
             TagDrawer(
                 tags = state.tags,
                 totalCount = state.totalCount,
+                stats = state.stats,
                 currentFilter = state.filter,
                 isExporting = state.isExporting,
                 isImporting = state.isImporting,

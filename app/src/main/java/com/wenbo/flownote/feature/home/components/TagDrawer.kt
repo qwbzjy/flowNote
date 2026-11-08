@@ -27,6 +27,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.wenbo.flownote.core.stats.MemoStats
 import com.wenbo.flownote.domain.model.MemoFilter
 import com.wenbo.flownote.domain.model.TagWithCount
 import com.wenbo.flownote.ui.theme.FlomoTagBg
@@ -39,6 +40,7 @@ import com.wenbo.flownote.ui.theme.FlomoTextSecondary
 fun TagDrawer(
     tags: List<TagWithCount>,
     totalCount: Int,
+    stats: MemoStats?,
     currentFilter: MemoFilter,
     isExporting: Boolean,
     isImporting: Boolean,
@@ -64,6 +66,13 @@ fun TagDrawer(
                 selected = currentFilter is MemoFilter.All,
                 onClick = onSelectAll,
             )
+
+            stats?.let {
+                MemoStatsCard(
+                    stats = it,
+                    modifier = Modifier.padding(start = 4.dp, end = 4.dp, bottom = 4.dp),
+                )
+            }
 
             HorizontalDivider(
                 modifier = Modifier.padding(vertical = 8.dp),

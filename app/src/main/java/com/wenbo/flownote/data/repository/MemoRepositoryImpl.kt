@@ -33,6 +33,8 @@ class MemoRepositoryImpl(
 
     override fun observeTotalCount(): Flow<Int> = memoDao.observeTotalCount()
 
+    override fun observeAllCreatedAt(): Flow<List<Long>> = memoDao.observeAllCreatedAt()
+
     override suspend fun getMemo(id: Long): Memo? = memoDao.getById(id)?.toDomain()
 
     override suspend fun search(query: String): List<Memo> {

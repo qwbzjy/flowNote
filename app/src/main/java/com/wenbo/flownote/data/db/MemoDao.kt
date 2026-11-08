@@ -40,6 +40,10 @@ interface MemoDao {
     @Query("SELECT COUNT(*) FROM memos")
     fun observeTotalCount(): Flow<Int>
 
+    /** 侧边栏统计用：全部笔记的创建时间（任意 memos 表变更都会重新发射）。 */
+    @Query("SELECT createdAt FROM memos")
+    fun observeAllCreatedAt(): Flow<List<Long>>
+
     @Insert
     suspend fun insert(memo: MemoEntity): Long
 

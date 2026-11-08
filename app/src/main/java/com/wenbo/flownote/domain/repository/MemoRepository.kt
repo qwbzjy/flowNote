@@ -11,6 +11,9 @@ interface MemoRepository {
     /** 全部笔记总数（侧边栏「全部笔记」角标）。 */
     fun observeTotalCount(): Flow<Int>
 
+    /** 全部笔记创建时间（侧边栏统计/热力图）。 */
+    fun observeAllCreatedAt(): Flow<List<Long>>
+
     fun observeMemo(id: Long): Flow<Memo?>
 
     suspend fun getMemo(id: Long): Memo?
