@@ -143,8 +143,11 @@ class ImageStore private constructor(
     fun isValidImageName(name: String): Boolean =
         name.matches(Regex("""img_[0-9a-fA-F-]{36}\.jpg"""))
 
-    private companion object {
-        const val MAX_DIMENSION = 2048
-        const val JPEG_QUALITY = 85
+    companion object {
+        /** 单次选图上限。系统 Photo Picker 实际能选的张数以 MediaStore.getPickImagesMaxLimit() 为准。 */
+        const val MAX_PICK_IMAGES = 100
+
+        private const val MAX_DIMENSION = 2048
+        private const val JPEG_QUALITY = 85
     }
 }

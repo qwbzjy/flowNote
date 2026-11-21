@@ -4,6 +4,8 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -19,6 +21,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
@@ -48,6 +51,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.input.TextFieldValue
@@ -56,10 +60,12 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import coil3.compose.rememberAsyncImagePainter
 import com.wenbo.flownote.core.tag.parseTags
+import com.wenbo.flownote.data.files.ImageStore
 import com.wenbo.flownote.di.LocalAppContainer
 import com.wenbo.flownote.speech.SpeechState
 import com.wenbo.flownote.ui.components.ConfirmDialog
 import com.wenbo.flownote.ui.components.HashtagVisualTransformation
+import com.wenbo.flownote.ui.components.ImageViewerDialog
 import com.wenbo.flownote.ui.components.MicButton
 import com.wenbo.flownote.ui.components.SpeechOverlay
 import com.wenbo.flownote.ui.components.TagPill
@@ -81,9 +87,10 @@ fun EditScreen(
 
     val snackbarHostState = remember { SnackbarHostState() }
     var showDeleteDialog by remember { mutableStateOf(false) }
+    var viewerIndex by remember { mutableStateOf<Int?>(null) }
 
     val imagePicker = rememberLauncherForActivityResult(
-        ActivityResultContracts.PickMultipleVisualMedia(maxItems = 9),
+        ActivityResultContracts.PickMultipleVisualMedia(maxItems = ImageStore.MAX_PICK_IMAGES),
     ) { uris -> vm.onImagesPicked(uris) }
 
     LaunchedEffect(vm) { vm.closed.collect { onClosed() } }
@@ -151,9 +158,18 @@ fun EditScreen(
 
                     if (state.images.isNotEmpty() || state.isImportingImage) {
                         Spacer(Modifier.size(8.dp))
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            state.images.forEach { name ->
-                                EditImageThumb(name = name, onRemove = { vm.removeImage(name) })
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            state.images.forEachIndexed { index, name ->
+                                EditImageThumb(
+                                    name = name,
+                                    onClick = { viewerIndex = index },
+                                    onRemove = { vm.removeImage(name) },
+                                )
                             }
                             if (state.isImportingImage) {
                                 Box(Modifier.size(64.dp), contentAlignment = Alignment.Center) {
@@ -216,19 +232,29 @@ fun EditScreen(
             onDismiss = { showDeleteDialog = false },
         )
     }
+
+    viewerIndex?.let { index ->
+        ImageViewerDialog(
+            images = state.images,
+            initialIndex = index,
+            onDismiss = { viewerIndex = null },
+        )
+    }
 }
 
 @Composable
-private fun EditImageThumb(name: String, onRemove: () -> Unit) {
+private fun EditImageThumb(name: String, onClick: () -> Unit, onRemove: () -> Unit) {
     val container = LocalAppContainer.current
     Box(modifier = Modifier.size(64.dp)) {
         androidx.compose.foundation.Image(
             painter = rememberAsyncImagePainter(container.imageStore.fileFor(name)),
-            contentDescription = null,
+            contentDescription = "查看图片",
             contentScale = ContentScale.Crop,
             modifier = Modifier
                 .size(64.dp)
-                .background(Color.LightGray, RoundedCornerShape(8.dp)),
+                .background(Color.LightGray)
+                .clip(RoundedCornerShape(8.dp))
+                .clickable(onClick = onClick),
         )
         IconButton(
             onClick = onRemove,

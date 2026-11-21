@@ -6,6 +6,9 @@ import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -34,15 +37,18 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.rememberAsyncImagePainter
+import com.wenbo.flownote.data.files.ImageStore
 import com.wenbo.flownote.di.LocalAppContainer
 import com.wenbo.flownote.speech.SpeechState
 import com.wenbo.flownote.ui.components.HashtagVisualTransformation
+import com.wenbo.flownote.ui.components.ImageViewerDialog
 import com.wenbo.flownote.ui.components.MicButton
 import com.wenbo.flownote.ui.components.SpeechOverlay
 import com.wenbo.flownote.ui.theme.FlomoAccent
@@ -68,8 +74,10 @@ fun QuickComposer(
     onStopSpeech: () -> Unit,
 ) {
     val imagePicker = rememberLauncherForActivityResult(
-        ActivityResultContracts.PickMultipleVisualMedia(maxItems = 9),
+        ActivityResultContracts.PickMultipleVisualMedia(maxItems = ImageStore.MAX_PICK_IMAGES),
     ) { uris -> onImagesPicked(uris) }
+
+    var viewerIndex by remember { mutableStateOf<Int?>(null) }
 
     Surface(
         color = MaterialTheme.colorScheme.surface,
@@ -104,9 +112,18 @@ fun QuickComposer(
 
             if (images.isNotEmpty() || isImporting) {
                 Spacer(Modifier.size(8.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    images.forEach { name ->
-                        ComposerImageThumb(name = name, onRemove = { onRemoveImage(name) })
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    images.forEachIndexed { index, name ->
+                        ComposerImageThumb(
+                            name = name,
+                            onClick = { viewerIndex = index },
+                            onRemove = { onRemoveImage(name) },
+                        )
                     }
                     if (isImporting) {
                         Box(
@@ -152,19 +169,29 @@ fun QuickComposer(
             }
         }
     }
+
+    viewerIndex?.let { index ->
+        ImageViewerDialog(
+            images = images,
+            initialIndex = index,
+            onDismiss = { viewerIndex = null },
+        )
+    }
 }
 
 @Composable
-private fun ComposerImageThumb(name: String, onRemove: () -> Unit) {
+private fun ComposerImageThumb(name: String, onClick: () -> Unit, onRemove: () -> Unit) {
     val container = LocalAppContainer.current
     Box(modifier = Modifier.size(56.dp)) {
         Image(
             painter = rememberAsyncImagePainter(container.imageStore.fileFor(name)),
-            contentDescription = null,
+            contentDescription = "查看图片",
             contentScale = ContentScale.Crop,
             modifier = Modifier
                 .size(56.dp)
-                .background(Color.LightGray, RoundedCornerShape(8.dp)),
+                .background(Color.LightGray)
+                .clip(RoundedCornerShape(8.dp))
+                .clickable(onClick = onClick),
         )
         IconButton(
             onClick = onRemove,
